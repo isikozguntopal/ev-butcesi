@@ -3018,13 +3018,18 @@ function matchCandidates(ctx, ev) {
       .map(it => ({ it, table: 'fixed_payments', kind: 'Her ay', amount: Number(it.amount), sub: monthName(m) })),
     ...rows.installments.filter(i => i.payer_id === uid && inst.active(i, m) && (cash ? !onCardItem(i) && !isPaid(i, m, uid) : !isPaid(i, m, uid)))
       .map(it => ({ it, table: 'installments', kind: 'Taksit', amount: Number(it.monthly_amount), sub: `${inst.remaining(it, m)} taksit kaldı` })),
-  ].filter(c => !used.has(c.it.id));
+  ].filter(c => c.table !== 'expenses' || !used.has(c.it.id));
+  // Aylık ödeme ve taksit "bu ay ödendi mi" ile süzülüyor; başka bir hareketle eşleşmiş olması (ör. eşleşme sonradan
+  // geri alındı, tutar farklı geldi) onu listeden gizlememeli. Kartta beklenen aylık ödemeler listeden hiç düşmez.
   const words = lower(ev.merchant || '').split(/[^a-zçğıöşü0-9]+/).filter(w => w.length >= 3);
   const named = c => words.some(w => lower(c.it.name || '').split(/[^a-zçğıöşü0-9]+/).includes(w));
   // Öneri gücü: 3 = daha önce bu işyeriyle eşleştirildi, 2 = adı işyerinde geçiyor, 1 = tutar birebir aynı
   const score = c => (learned.has(c.it.id) ? 3 : named(c) ? 2 : Math.abs(c.amount - ev.amount) < 0.01 ? 1 : 0);
-  return [...(cash ? settles : []), ...list].map(c => ({ ...c, score: score(c) }))
-    .sort((a, b) => b.score - a.score || Math.abs(a.amount - ev.amount) - Math.abs(b.amount - ev.amount)).slice(0, 15);
+  const sorted = [...(cash ? settles : []), ...list].map(c => ({ ...c, score: score(c) }))
+    .sort((a, b) => b.score - a.score || Math.abs(a.amount - ev.amount) - Math.abs(b.amount - ev.amount));
+  const shown = sorted.slice(0, 15);
+  const waiting = cash ? [] : sorted.slice(15).filter(c => c.table === 'fixed_payments' && onCardItem(c.it, 'fixed_payments'));
+  return [...shown, ...waiting];
 }
 /** İşyeri adının sabit kısmı: harf dışını at, ilk 14 harf ("YOUTUBE GOOGLE 0412" → "youtubegoogle") */
 const merchantKey = s => (s ? lower(s).replace(/[^a-zçğıöşü]/g, '').slice(0, 14) : '');
