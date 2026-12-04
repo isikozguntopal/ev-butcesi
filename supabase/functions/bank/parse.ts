@@ -35,7 +35,9 @@ export function parseBankText(text: string): Parsed[] {
   const out: Parsed[] = [];
 
   // Güncel bakiye (tek başına bakiye mesajı ya da işlem mesajının sonundaki "Guncel Bakiye")
-  const bal = t.match(/(?:guncel bakiye|kullanilabilir bakiye|bakiye(?:niz|si)?)\D{0,25}?(-?\d{1,3}(?:\.\d{3})*,\d{2})\s*(?:tl|try)/);
+  // "Kullanilabilir Bakiyeniz" ve "toplam guncel bakiyesi" ek hesap (KMH) limitini de içerir: gerçek bakiye değildir, alınmaz.
+  // Böyle bir mesajdaki hareket (ör. maaş) son gerçek bakiyenin üstüne eklenerek hesaplanır.
+  const bal = t.match(/(?<!kullanilabilir |toplam )(?:guncel bakiye|(?<!guncel )bakiye(?:niz|si)?)\D{0,25}?(-?\d{1,3}(?:\.\d{3})*,\d{2})\s*(?:tl|try)/);
   // İşlem tutarı: bakiye ifadesinden önceki ilk tutar
   const head = bal ? t.slice(0, bal.index) : t;
   const first = [...head.matchAll(AMOUNT)][0];
